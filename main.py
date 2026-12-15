@@ -1,38 +1,57 @@
-"""The 5 A.M. Alarm Clock Text-Off - one-line entry.
+"""A 5 A.M. text from an alarm clock with opinions.
 
-Writes one short line (1-140 chars, ending with a period) to
-/output/entry.txt. Deterministic, standard library only.
+One short, funny line is the entire entry; it is saved as UTF-8.
+Deterministic, standard library only, no network, no keys.
 """
 
 import os
+from pathlib import Path
 
-LINE = (
+# The clock has conferred with the kitchen appliances. Verdict: get up.
+TEXT = (
     "It's 5 a.m. Your coffee machine and I have talked, and we've "
     "decided you're the problem — get up."
 )
 
-
-def validate(line: str) -> None:
-    """Enforce the gate: one line, 1-140 characters, ending in a period."""
-    assert 1 <= len(line) <= 140, len(line)
-    assert line.strip() == line and "\n" not in line
-    assert line.endswith(".")
+MAX_CHARS = 140
 
 
-def main() -> None:
-    validate(LINE)
-    out_dir = "/output" if os.path.isdir("/output") or os.access("/", os.W_OK) else "."
+def check_text(text):
+    """Mirror the gate locally: single line, capped, ends in a period."""
+    if not text.strip():
+        raise ValueError("text must not be blank")
+    if len(text) > MAX_CHARS:
+        raise ValueError(f"text is {len(text)} chars, cap is {MAX_CHARS}")
+    if "\n" in text or "\r" in text:
+        raise ValueError("text must stay on a single line")
+    if not text.endswith("."):
+        raise ValueError("text must end with a period")
+    return text
+
+
+def destination():
+    """Prefer the grader's /output folder, fall back to the cwd."""
+    preferred = Path("/output")
+    if preferred.is_dir() or os.access("/", os.W_OK):
+        return preferred / "entry.txt"
+    return Path.cwd() / "entry.txt"
+
+
+def save(text):
+    target = destination()
     try:
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, "entry.txt")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(LINE + "\n")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text + "\n", encoding="utf-8")
     except OSError:
-        with open("entry.txt", "w", encoding="utf-8") as fh:
-            fh.write(LINE + "\n")
-    print(LINE)
-    print(f"({len(LINE)} characters)")
+        Path("entry.txt").write_text(text + "\n", encoding="utf-8")
+
+
+def run():
+    line = check_text(TEXT)
+    save(line)
+    print(line)
+    print(f"[{len(line)}/{MAX_CHARS} characters]")
 
 
 if __name__ == "__main__":
-    main()
+    run()
